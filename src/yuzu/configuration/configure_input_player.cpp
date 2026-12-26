@@ -7,10 +7,15 @@
 #include <algorithm>
 #include <memory>
 #include <utility>
+#include <QComboBox>
+#include <QGroupBox>
+#include <QHBoxLayout>
 #include <QInputDialog>
+#include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
 #include <QMouseEvent>
+#include <QSignalBlocker>
 #include <QTimer>
 #include "common/assert.h"
 #include "common/param_package.h"
@@ -19,6 +24,9 @@
 #include "hid_core/hid_types.h"
 #include "input_common/drivers/keyboard.h"
 #include "input_common/drivers/mouse.h"
+#ifdef ENABLE_SW2_NATIVE_CONTROLLERS
+#include "input_common/drivers/switch2_native.h"
+#endif
 #include "input_common/main.h"
 #include "qt_common/config/qt_config.h"
 #include "ui_configure_input_player.h"
@@ -26,6 +34,7 @@
 #include "yuzu/configuration/configure_input_player.h"
 #include "yuzu/configuration/configure_input_player_widget.h"
 #include "yuzu/configuration/configure_mouse_panning.h"
+#include "yuzu/configuration/configure_switch2.h"
 #include "yuzu/configuration/configure_switch2_mouse.h"
 #include "yuzu/configuration/input_profiles.h"
 #include "yuzu/util/limitable_input_dialog.h"
@@ -728,6 +737,58 @@ ConfigureInputPlayer::ConfigureInputPlayer(QWidget* parent, std::size_t player_i
         });
     }
 
+    if (player_index_ == 0 && !debug) {
+#ifdef ENABLE_SW2_NATIVE_CONTROLLERS
+        sw2_extra_buttons_group = new QGroupBox(tr("Switch 2 Extra Buttons (GL / GR / C)"), this);
+        sw2_extra_buttons_group->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        auto* extra_row = new QHBoxLayout(sw2_extra_buttons_group);
+        extra_row->setContentsMargins(10, 8, 10, 8);
+        extra_row->setSpacing(12);
+        const QString lbl_css = QStringLiteral("font-size: 12pt; font-weight: 700;");
+        const QString combo_css = QStringLiteral(
+            "QComboBox { min-height: 32px; min-width: 165px; font-size: 10.5pt; padding: 4px 10px; }");
+        auto* gl_label = new QLabel(tr("GL:"), sw2_extra_buttons_group);
+        auto* gr_label = new QLabel(tr("GR:"), sw2_extra_buttons_group);
+        auto* c_label = new QLabel(tr("C:"), sw2_extra_buttons_group);
+        gl_label->setStyleSheet(lbl_css);
+        gr_label->setStyleSheet(lbl_css);
+        c_label->setStyleSheet(lbl_css);
+        sw2_gl_combo = new QComboBox(sw2_extra_buttons_group);
+        sw2_gr_combo = new QComboBox(sw2_extra_buttons_group);
+        sw2_c_combo = new QComboBox(sw2_extra_buttons_group);
+        sw2_gl_combo->setStyleSheet(combo_css);
+        sw2_gr_combo->setStyleSheet(combo_css);
+        sw2_c_combo->setStyleSheet(combo_css);
+        PopulateSwitch2ExtraButtonActions(sw2_gl_combo);
+        PopulateSwitch2ExtraButtonActions(sw2_gr_combo);
+        PopulateSwitch2ExtraButtonActions(sw2_c_combo);
+        extra_row->addWidget(gl_label);
+        extra_row->addWidget(sw2_gl_combo, 1);
+        extra_row->addWidget(gr_label);
+        extra_row->addWidget(sw2_gr_combo, 1);
+        extra_row->addWidget(c_label);
+        extra_row->addWidget(sw2_c_combo, 1);
+        ui->main->addWidget(sw2_extra_buttons_group);
+
+        const auto on_extra_changed = [this] {
+            Settings::values.sw2_btn_gl_action.SetValue(
+                std::clamp(sw2_gl_combo->currentIndex(), 0, 23));
+            Settings::values.sw2_btn_gr_action.SetValue(
+                std::clamp(sw2_gr_combo->currentIndex(), 0, 23));
+            Settings::values.sw2_btn_c_action.SetValue(
+                std::clamp(sw2_c_combo->currentIndex(), 0, 23));
+            InputCommon::ApplySwitch2LiveSettings();
+            emit Switch2ExtraButtonsChanged();
+        };
+        connect(sw2_gl_combo, qOverload<int>(&QComboBox::currentIndexChanged), this,
+                on_extra_changed);
+        connect(sw2_gr_combo, qOverload<int>(&QComboBox::currentIndexChanged), this,
+                on_extra_changed);
+        connect(sw2_c_combo, qOverload<int>(&QComboBox::currentIndexChanged), this,
+                on_extra_changed);
+#endif
+    }
+
     if (player_index_ == 0) {
         connect(ui->mousePanningButton, &QPushButton::clicked, [this, input_subsystem_] {
             const auto right_stick_param =
@@ -889,11 +950,26 @@ void ConfigureInputPlayer::RetranslateUI() {
     UpdateUI();
 }
 
+void ConfigureInputPlayer::ReloadSwitch2ExtraButtons() {
+#ifdef ENABLE_SW2_NATIVE_CONTROLLERS
+    if (sw2_gl_combo == nullptr || sw2_gr_combo == nullptr || sw2_c_combo == nullptr) {
+        return;
+    }
+    QSignalBlocker b1(sw2_gl_combo);
+    QSignalBlocker b2(sw2_gr_combo);
+    QSignalBlocker b3(sw2_c_combo);
+    sw2_gl_combo->setCurrentIndex(std::clamp(Settings::values.sw2_btn_gl_action.GetValue(), 0, 23));
+    sw2_gr_combo->setCurrentIndex(std::clamp(Settings::values.sw2_btn_gr_action.GetValue(), 0, 23));
+    sw2_c_combo->setCurrentIndex(std::clamp(Settings::values.sw2_btn_c_action.GetValue(), 0, 23));
+#endif
+}
+
 void ConfigureInputPlayer::LoadConfiguration() {
     emulated_controller->ReloadFromSettings();
 
     UpdateUI();
     UpdateInputDeviceCombobox();
+    ReloadSwitch2ExtraButtons();
 
     if (debug) {
         return;

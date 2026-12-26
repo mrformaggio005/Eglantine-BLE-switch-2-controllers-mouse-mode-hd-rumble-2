@@ -495,6 +495,12 @@ void GRenderWindow::mousePressEvent(QMouseEvent* event) {
     if (event->source() == Qt::MouseEventSynthesizedBySystem) {
         return;
     }
+    if (Settings::values.disable_pc_mouse_trackpad_pointer.GetValue()) {
+        if (pc_jc2_cursor_locked || os_cursor_clipped) {
+            ReleasePcMouseLock();
+        }
+        return;
+    }
     const auto pos = mapFromGlobal(QCursor::pos());
     const auto [x, y] = ScaleTouch(pos);
     const auto [touch_x, touch_y] = MapToTouchScreen(x, y);
@@ -546,6 +552,12 @@ void GRenderWindow::mousePressEvent(QMouseEvent* event) {
 
 void GRenderWindow::mouseMoveEvent(QMouseEvent* event) {
     if (event->source() == Qt::MouseEventSynthesizedBySystem) {
+        return;
+    }
+    if (Settings::values.disable_pc_mouse_trackpad_pointer.GetValue()) {
+        if (pc_jc2_cursor_locked || os_cursor_clipped) {
+            ReleasePcMouseLock();
+        }
         return;
     }
     const auto pos = mapFromGlobal(QCursor::pos());
@@ -663,6 +675,13 @@ void GRenderWindow::mouseReleaseEvent(QMouseEvent* event) {
     if (event->source() == Qt::MouseEventSynthesizedBySystem) {
         return;
     }
+    if (Settings::values.disable_pc_mouse_trackpad_pointer.GetValue()) {
+        pc_jc2_buttons = 0;
+        if (pc_jc2_cursor_locked || os_cursor_clipped) {
+            ReleasePcMouseLock();
+        }
+        return;
+    }
 
     if (event->button() == Qt::LeftButton) {
         pc_jc2_buttons &= ~1u;
@@ -711,6 +730,12 @@ void GRenderWindow::ConstrainMouse() {
 
 void GRenderWindow::UpdateMouse() {
     input_subsystem->GetMouse()->NotifyChanged();
+    if (Settings::values.disable_pc_mouse_trackpad_pointer.GetValue()) {
+        if (pc_jc2_cursor_locked || os_cursor_clipped) {
+            ReleasePcMouseLock();
+        }
+        return;
+    }
     auto& galaxy = Common::Input::GalaxyMouseModule::Instance();
     auto& mouse_hub = Common::Input::JoyCon2MouseHub::Instance();
     const bool active_emu = QtCommon::emu_thread != nullptr && isActiveWindow();
@@ -764,6 +789,9 @@ void GRenderWindow::UpdateOsCursorClip(bool lock) {
 }
 
 void GRenderWindow::wheelEvent(QWheelEvent* event) {
+    if (Settings::values.disable_pc_mouse_trackpad_pointer.GetValue()) {
+        return;
+    }
     const int x = event->angleDelta().x();
     const int y = event->angleDelta().y();
     input_subsystem->GetMouse()->MouseWheelChange(x, y);

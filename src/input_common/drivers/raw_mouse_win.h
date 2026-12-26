@@ -66,6 +66,8 @@ public:
     [[nodiscard]] u32 GetBindCaptureRemainingMs() const noexcept;
 
     void ProcessSyntheticPacket(const RawMousePacket& packet);
+    void SetPcPointerDisabled(bool disabled) noexcept;
+    [[nodiscard]] bool IsPcPointerDisabled() const noexcept;
 
     static bool ParseVidPidFromDevicePath(const std::string& path, u16& out_vid,
                                           u16& out_pid) noexcept;
@@ -117,6 +119,7 @@ private:
     bool bind_active{false};
     u64 bind_deadline_us{0};
     std::function<void(const RawMouseBindResult&)> bind_callback;
+    std::atomic<bool> pc_pointer_disabled{false};
 
     std::atomic<bool> running{false};
     std::atomic<void*> message_hwnd{nullptr};

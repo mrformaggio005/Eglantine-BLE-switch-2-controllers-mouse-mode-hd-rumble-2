@@ -961,6 +961,8 @@ struct Values {
     SwitchableSetting<std::string> galaxy_mouse_config{linkage, "", "galaxy_mouse_config",
                                                        Category::Controls};
     Setting<int> switch2_mouse_source{linkage, 0, "switch2_mouse_source", Category::Controls};
+    Setting<bool> disable_pc_mouse_trackpad_pointer{
+        linkage, false, "disable_pc_mouse_trackpad_pointer", Category::Controls};
     Setting<int> switch2_pc_mouse_cursor_mode{linkage, 0, "switch2_pc_mouse_cursor_mode",
                                               Category::Controls};
     Setting<bool> switch2_pc_mouse_click_map{linkage, true, "switch2_pc_mouse_click_map",
@@ -981,7 +983,7 @@ struct Values {
                                              Category::Controls};
     Setting<int> sw2_mouse_liftoff_threshold{linkage, 1000, "sw2_mouse_liftoff_threshold",
                                              Category::Controls};
-    Setting<int> sw2_gyro_mode{linkage, 1, "sw2_gyro_mode", Category::Controls};
+    Setting<int> sw2_gyro_mode{linkage, 0, "sw2_gyro_mode", Category::Controls};
     Setting<bool> sw2_gyro_horizon_lock{linkage, false, "sw2_gyro_horizon_lock",
                                         Category::Controls};
     Setting<int> sw2_gyro_soft_deadzone{linkage, 0, "sw2_gyro_soft_deadzone", Category::Controls};

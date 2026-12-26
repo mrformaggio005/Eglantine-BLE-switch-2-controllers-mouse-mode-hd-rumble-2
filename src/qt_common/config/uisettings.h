@@ -68,7 +68,7 @@ struct Theme {
 };
 
 inline constexpr char system_theme[] = "system";
-inline constexpr char default_theme[] = "system";
+inline constexpr char default_theme[] = "eglantine_dark";
 extern const std::array<Theme, 5> themes;
 const Theme& GetTheme(std::string_view id);
 

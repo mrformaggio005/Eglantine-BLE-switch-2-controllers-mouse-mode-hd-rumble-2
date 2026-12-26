@@ -104,6 +104,7 @@ private:
     bool sw2_saw_active_scan{false};
     bool sw2_scan_timed_out_empty{false};
     QCheckBox* sw2_mouse_enable_check{};
+    QCheckBox* sw2_disable_pc_pointer_check{};
     QComboBox* sw2_mouse_source_combo{};
     QComboBox* sw2_mouse_hand_combo{};
     QSlider* sw2_mouse_sens_slider{};

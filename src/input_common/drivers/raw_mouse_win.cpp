@@ -312,6 +312,14 @@ void RawMouseManager::ProcessSyntheticPacket(const RawMousePacket& packet) {
     HandleDecodedPacket(packet, "Synthetic PC Mouse");
 }
 
+void RawMouseManager::SetPcPointerDisabled(bool disabled) noexcept {
+    pc_pointer_disabled.store(disabled, std::memory_order_release);
+}
+
+bool RawMouseManager::IsPcPointerDisabled() const noexcept {
+    return pc_pointer_disabled.load(std::memory_order_acquire);
+}
+
 void RawMouseManager::HandleDecodedPacket(const RawMousePacket& packet,
                                           const std::string& fallback_friendly_name) {
     if (packet.device_id.empty()) {
@@ -353,12 +361,14 @@ void RawMouseManager::HandleDecodedPacket(const RawMousePacket& packet,
         }
     }
 
-    Common::Input::JoyCon2MouseHub::Instance().ReportRawMouseInput(
-        packet.device_id, packet.dx, packet.dy, packet.wheel_x, packet.wheel_y, new_button_mask,
-        now_us);
-    Common::Input::GalaxyMouseModule::Instance().FeedRawPcDelta(
-        packet.device_id, static_cast<f64>(packet.dx), static_cast<f64>(packet.dy), packet.wheel_y,
-        new_button_mask, now_us);
+    if (!pc_pointer_disabled.load(std::memory_order_acquire)) {
+        Common::Input::JoyCon2MouseHub::Instance().ReportRawMouseInput(
+            packet.device_id, packet.dx, packet.dy, packet.wheel_x, packet.wheel_y, new_button_mask,
+            now_us);
+        Common::Input::GalaxyMouseModule::Instance().FeedRawPcDelta(
+            packet.device_id, static_cast<f64>(packet.dx), static_cast<f64>(packet.dy),
+            packet.wheel_y, new_button_mask, now_us);
+    }
 
     if (completed_cb) {
         completed_cb(completed_res);

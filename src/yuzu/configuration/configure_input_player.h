@@ -17,6 +17,8 @@
 #include "ui_configure_input.h"
 
 class QCheckBox;
+class QComboBox;
+class QGroupBox;
 class QKeyEvent;
 class QLabel;
 class QPushButton;
@@ -68,11 +70,14 @@ public:
 
     void ClearAll();
 
+    void ReloadSwitch2ExtraButtons();
+
 signals:
     void Connected(bool connected);
     void HandheldStateChanged(bool is_handheld);
     void RefreshInputDevices();
     void RefreshInputProfiles(std::size_t player_index);
+    void Switch2ExtraButtonsChanged();
 
 protected:
     void showEvent(QShowEvent* event) override;
@@ -167,6 +172,11 @@ private:
     std::array<QSlider*, Settings::NativeAnalog::NumAnalogs> analog_map_modifier_slider;
     std::array<QGroupBox*, Settings::NativeAnalog::NumAnalogs> analog_map_range_groupbox;
     std::array<QSpinBox*, Settings::NativeAnalog::NumAnalogs> analog_map_range_spinbox;
+
+    QGroupBox* sw2_extra_buttons_group{};
+    QComboBox* sw2_gl_combo{};
+    QComboBox* sw2_gr_combo{};
+    QComboBox* sw2_c_combo{};
 
     static const std::array<std::string, ANALOG_SUB_BUTTONS_NUM> analog_sub_buttons;
 

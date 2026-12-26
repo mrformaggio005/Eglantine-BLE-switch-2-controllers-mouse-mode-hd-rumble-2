@@ -158,6 +158,8 @@ void ConfigureInput::Initialize(InputCommon::InputSubsystem* input_subsystem,
     }
     connect(player_controllers[0], &ConfigureInputPlayer::HandheldStateChanged,
             [this](bool is_handheld) { UpdateDockedState(is_handheld); });
+    connect(player_controllers[0], &ConfigureInputPlayer::Switch2ExtraButtonsChanged, this,
+            [this] { LoadSwitch2QuickControls(); });
 
     advanced = new ConfigureInputAdvanced(hid_core, this);
 
@@ -185,8 +187,13 @@ void ConfigureInput::Initialize(InputCommon::InputSubsystem* input_subsystem,
     connect(advanced, &ConfigureInputAdvanced::CallSwitch2ConfigDialog, [this, &hid_core] {
         CallConfigureDialog<ConfigureSwitch2>(*this, hid_core);
         LoadSwitch2QuickControls();
+        if (player_controllers[0] != nullptr) {
+            player_controllers[0]->ReloadSwitch2ExtraButtons();
+        }
         advanced->ReloadSwitch2Controls();
     });
+    connect(advanced, &ConfigureInputAdvanced::Switch2QuickSettingChanged, this,
+            [this] { LoadSwitch2QuickControls(); });
 
     connect(ui->vibrationButton, &QPushButton::clicked,
             [this, &hid_core] { CallConfigureDialog<ConfigureVibration>(*this, hid_core); });
@@ -339,30 +346,51 @@ void ConfigureInput::SetupSwitch2QuickControls() {
 
     auto* row2b = new QHBoxLayout;
     row2b->setSpacing(6);
+    sw2_disable_pc_pointer_check =
+        new QCheckBox(tr("Disable PC Mouse / Laptop Trackpad Pointer Control"), sw2_quick_group);
+    sw2_disable_pc_pointer_check->setToolTip(
+        tr("Completely turns off OS mouse and laptop trackpad pointer/touch forwarding into "
+           "games while keeping Joy-Con 2 optical mouse and Pro Controller 2 gyro active."));
     sw2_mouse_sens_slider = new QSlider(Qt::Horizontal, sw2_quick_group);
     sw2_mouse_sens_slider->setRange(1, 1000);
-    sw2_mouse_sens_slider->setMinimumWidth(160);
+    sw2_mouse_sens_slider->setMinimumWidth(140);
     sw2_mouse_sens_label = new QLabel(QStringLiteral("1.00x"), sw2_quick_group);
     sw2_mouse_sens_label->setMinimumWidth(42);
-    row2b->addWidget(new QLabel(tr("Mouse Mode Sensitivity:"), sw2_quick_group));
+    row2b->addWidget(sw2_disable_pc_pointer_check);
+    row2b->addSpacing(10);
+    row2b->addWidget(new QLabel(tr("Mouse Sensitivity:"), sw2_quick_group));
     row2b->addWidget(sw2_mouse_sens_slider, 1);
     row2b->addWidget(sw2_mouse_sens_label);
-    row2b->addWidget(new QLabel(tr("(Joy-Con 2 & PC Mouse)"), sw2_quick_group));
     outer->addLayout(row2b);
 
     auto* row3 = new QHBoxLayout;
-    row3->setSpacing(6);
+    row3->setSpacing(10);
+    const QString big_lbl_css = QStringLiteral("font-size: 11pt; font-weight: 700;");
+    const QString big_combo_css =
+        QStringLiteral("QComboBox { min-height: 32px; font-size: 10.5pt; padding: 4px 10px; }");
+    auto* gl_lbl = new QLabel(tr("GL:"), sw2_quick_group);
+    auto* gr_lbl = new QLabel(tr("GR:"), sw2_quick_group);
+    auto* c_lbl = new QLabel(tr("C:"), sw2_quick_group);
+    gl_lbl->setStyleSheet(big_lbl_css);
+    gr_lbl->setStyleSheet(big_lbl_css);
+    c_lbl->setStyleSheet(big_lbl_css);
     sw2_gl_combo = new QComboBox(sw2_quick_group);
     sw2_gr_combo = new QComboBox(sw2_quick_group);
     sw2_c_combo = new QComboBox(sw2_quick_group);
+    sw2_gl_combo->setStyleSheet(big_combo_css);
+    sw2_gr_combo->setStyleSheet(big_combo_css);
+    sw2_c_combo->setStyleSheet(big_combo_css);
+    sw2_gl_combo->setMinimumWidth(155);
+    sw2_gr_combo->setMinimumWidth(155);
+    sw2_c_combo->setMinimumWidth(155);
     PopulateSwitch2ExtraButtonActions(sw2_gl_combo);
     PopulateSwitch2ExtraButtonActions(sw2_gr_combo);
     PopulateSwitch2ExtraButtonActions(sw2_c_combo);
-    row3->addWidget(new QLabel(tr("GL (Grip / Pro 2):"), sw2_quick_group));
+    row3->addWidget(gl_lbl);
     row3->addWidget(sw2_gl_combo, 1);
-    row3->addWidget(new QLabel(tr("GR (Grip / Pro 2):"), sw2_quick_group));
+    row3->addWidget(gr_lbl);
     row3->addWidget(sw2_gr_combo, 1);
-    row3->addWidget(new QLabel(tr("C:"), sw2_quick_group));
+    row3->addWidget(c_lbl);
     row3->addWidget(sw2_c_combo, 1);
     outer->addLayout(row3);
 
@@ -461,6 +489,7 @@ void ConfigureInput::SetupSwitch2QuickControls() {
 
     const auto live_apply = [this] { ApplySwitch2QuickControls(); };
     connect(sw2_mouse_enable_check, &QCheckBox::toggled, this, live_apply);
+    connect(sw2_disable_pc_pointer_check, &QCheckBox::toggled, this, live_apply);
     connect(sw2_mouse_source_combo, qOverload<int>(&QComboBox::currentIndexChanged), this,
             live_apply);
     connect(sw2_mouse_hand_combo, qOverload<int>(&QComboBox::currentIndexChanged), this, live_apply);
@@ -485,6 +514,7 @@ void ConfigureInput::LoadSwitch2QuickControls() {
         return;
     }
     QSignalBlocker b1(sw2_mouse_enable_check);
+    QSignalBlocker b1a(sw2_disable_pc_pointer_check);
     QSignalBlocker b1b(sw2_mouse_source_combo);
     QSignalBlocker b2(sw2_mouse_hand_combo);
     QSignalBlocker b3(sw2_mouse_sens_slider);
@@ -493,6 +523,8 @@ void ConfigureInput::LoadSwitch2QuickControls() {
     QSignalBlocker b6(sw2_c_combo);
 
     sw2_mouse_enable_check->setChecked(Settings::values.sw2_mouse_enabled.GetValue());
+    sw2_disable_pc_pointer_check->setChecked(
+        Settings::values.disable_pc_mouse_trackpad_pointer.GetValue());
     sw2_mouse_source_combo->setCurrentIndex(
         std::clamp(Settings::values.switch2_mouse_source.GetValue(), 0, 3));
     sw2_mouse_hand_combo->setCurrentIndex(
@@ -514,6 +546,8 @@ void ConfigureInput::ApplySwitch2QuickControls() {
         return;
     }
     Settings::values.sw2_mouse_enabled.SetValue(sw2_mouse_enable_check->isChecked());
+    Settings::values.disable_pc_mouse_trackpad_pointer.SetValue(
+        sw2_disable_pc_pointer_check->isChecked());
     const int mouse_src = std::clamp(sw2_mouse_source_combo->currentIndex(), 0, 3);
     Settings::values.switch2_mouse_source.SetValue(mouse_src);
     const int hand_idx = std::clamp(sw2_mouse_hand_combo->currentIndex(), 0, 5);
@@ -529,6 +563,12 @@ void ConfigureInput::ApplySwitch2QuickControls() {
     Settings::values.sw2_btn_gl_action.SetValue(std::clamp(sw2_gl_combo->currentIndex(), 0, 23));
     Settings::values.sw2_btn_gr_action.SetValue(std::clamp(sw2_gr_combo->currentIndex(), 0, 23));
     Settings::values.sw2_btn_c_action.SetValue(std::clamp(sw2_c_combo->currentIndex(), 0, 23));
+    if (player_controllers[0] != nullptr) {
+        player_controllers[0]->ReloadSwitch2ExtraButtons();
+    }
+    if (advanced != nullptr) {
+        advanced->ReloadSwitch2Controls();
+    }
     InputCommon::ApplySwitch2LiveSettings();
 #endif
 }
@@ -859,6 +899,7 @@ void ConfigureInput::RestoreDefaults() {
     ui->motionGroup->setChecked(true);
     if (sw2_quick_group != nullptr) {
         sw2_mouse_enable_check->setChecked(true);
+        sw2_disable_pc_pointer_check->setChecked(false);
         sw2_mouse_source_combo->setCurrentIndex(0);
         sw2_mouse_hand_combo->setCurrentIndex(0);
         sw2_mouse_sens_slider->setValue(100);

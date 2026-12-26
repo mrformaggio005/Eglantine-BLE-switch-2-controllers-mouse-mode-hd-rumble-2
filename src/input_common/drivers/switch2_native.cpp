@@ -1542,8 +1542,11 @@ void Switch2Native::ReloadLiveSettings() {
         std::clamp(Settings::values.sw2_mouse_sensitivity.GetValue(), 1, 1000));
     hub.SetAllSlotConfigs(Common::Input::JoyCon2MouseHub::DeserializeSlotConfigs(
         Settings::values.sw2_mouse_slots_config.GetValue()));
-    if (hub.HasAnyRawPcMouseSlotConfigured() ||
-        Common::Input::GalaxyMouseModule::Instance().IsActiveForCurrentTitle()) {
+    const bool pc_pointer_disabled = Settings::values.disable_pc_mouse_trackpad_pointer.GetValue();
+    RawMouseManager::Instance().SetPcPointerDisabled(pc_pointer_disabled);
+    if (!pc_pointer_disabled &&
+        (hub.HasAnyRawPcMouseSlotConfigured() ||
+         Common::Input::GalaxyMouseModule::Instance().IsActiveForCurrentTitle())) {
         RawMouseManager::Instance().Start();
     }
     const int weak_pct = std::clamp(Settings::values.switch2_rumble_weak_boost.GetValue(), 0, 100);

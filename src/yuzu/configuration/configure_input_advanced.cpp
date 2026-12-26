@@ -133,6 +133,19 @@ ConfigureInputAdvanced::ConfigureInputAdvanced(Core::HID::HIDCore& hid_core_, QW
     ui->OtherGridLayout->addWidget(sw2_scan_label, 10, 0);
     ui->OtherGridLayout->addWidget(sw2_scan_mode_combo, 10, 1, 1, 2);
 
+    sw2_disable_pc_pointer_check =
+        new QCheckBox(tr("Disable PC Mouse / Laptop Trackpad Pointer Control"), ui->otherGroupBox);
+    sw2_disable_pc_pointer_check->setToolTip(
+        tr("Completely shuts off OS mouse and laptop trackpad pointer/touch forwarding into "
+           "Switch 2 games (physical Joy-Con 2 optical mouse and Pro Controller 2 gyro still work "
+           "normally)."));
+    connect(sw2_disable_pc_pointer_check, &QCheckBox::toggled, this, [this](bool checked) {
+        Settings::values.disable_pc_mouse_trackpad_pointer.SetValue(checked);
+        InputCommon::ApplySwitch2LiveSettings();
+        emit Switch2QuickSettingChanged();
+    });
+    ui->OtherGridLayout->addWidget(sw2_disable_pc_pointer_check, 32, 0, 1, 3);
+
     auto* pc_cursor_lbl = new QLabel(tr("PC Mouse Cursor Mode"), ui->otherGroupBox);
     sw2_pc_cursor_mode_combo = new QComboBox(ui->otherGroupBox);
     sw2_pc_cursor_mode_combo->addItems(
@@ -478,6 +491,10 @@ void ConfigureInputAdvanced::ApplyConfiguration() {
         Settings::values.sw2_ble_scan_mode.SetValue(
             std::clamp(sw2_scan_mode_combo->currentIndex(), 0, 2));
     }
+    if (sw2_disable_pc_pointer_check != nullptr) {
+        Settings::values.disable_pc_mouse_trackpad_pointer.SetValue(
+            sw2_disable_pc_pointer_check->isChecked());
+    }
     if (sw2_pc_cursor_mode_combo != nullptr) {
         const int mode = std::clamp(sw2_pc_cursor_mode_combo->currentIndex(), 0, 1);
         Settings::values.switch2_pc_mouse_cursor_mode.SetValue(mode);
@@ -556,6 +573,11 @@ void ConfigureInputAdvanced::ReloadSwitch2Controls() {
         QSignalBlocker sb(sw2_scan_mode_combo);
         sw2_scan_mode_combo->setCurrentIndex(
             std::clamp(Settings::values.sw2_ble_scan_mode.GetValue(), 0, 2));
+    }
+    if (sw2_disable_pc_pointer_check != nullptr) {
+        QSignalBlocker sb(sw2_disable_pc_pointer_check);
+        sw2_disable_pc_pointer_check->setChecked(
+            Settings::values.disable_pc_mouse_trackpad_pointer.GetValue());
     }
     if (sw2_pc_cursor_mode_combo != nullptr) {
         QSignalBlocker sb(sw2_pc_cursor_mode_combo);

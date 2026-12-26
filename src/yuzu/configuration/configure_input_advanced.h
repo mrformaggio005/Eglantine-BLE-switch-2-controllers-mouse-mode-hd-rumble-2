@@ -41,6 +41,7 @@ signals:
     void CallRingControllerDialog();
     void CallCameraDialog();
     void CallSwitch2ConfigDialog();
+    void Switch2QuickSettingChanged();
 
 private:
     void changeEvent(QEvent* event) override;
@@ -56,6 +57,7 @@ private:
     std::array<std::array<QColor, 4>, 8> controllers_colors;
     std::array<std::array<QPushButton*, 4>, 8> controllers_color_buttons;
     QComboBox* sw2_scan_mode_combo{};
+    QCheckBox* sw2_disable_pc_pointer_check{};
     QComboBox* sw2_pc_cursor_mode_combo{};
     QCheckBox* sw2_pc_click_map_check{};
     QCheckBox* sw2_pc_wasd_check{};
