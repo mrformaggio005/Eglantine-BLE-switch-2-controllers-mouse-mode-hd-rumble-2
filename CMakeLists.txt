@@ -256,7 +256,7 @@ option(YUZU_USE_BUNDLED_SDL3 "Download bundled SDL3 build" ${EXT_DEFAULT})
 
 option(ENABLE_RENHDRUM "Play controller vibration through RenHDrum when renhdrum.dll is present" ON)
 cmake_dependent_option(ENABLE_SW2_NATIVE_CONTROLLERS
-    "Enable built-in native Switch 2 BLE/USB controller and HD Rumble 2 driver" ON "(WIN32 AND NOT MINGW) OR LINUX OR APPLE" OFF)
+    "Enable built-in native Switch 2 BLE/USB controller and HD Rumble 2 driver" ON "(WIN32 AND NOT MINGW) OR LINUX OR APPLE OR ANDROID" OFF)
 cmake_dependent_option(RENHDRUM_SDL_PATCHES
     "Build SDL3 from source with RenHDrum's HD Rumble transport patches" OFF "ENABLE_RENHDRUM" OFF)
 if (RENHDRUM_SDL_PATCHES AND YUZU_USE_BUNDLED_SDL3)

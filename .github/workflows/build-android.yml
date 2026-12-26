@@ -83,6 +83,11 @@ jobs:
           java-version: '17'
           cache: gradle
 
+      - name: Install Rust for Switch 2 bridge
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
       # The runner image carries an SDK, but not necessarily the platform, build tools, NDK and
       # CMake version the project pins, so install those the Gradle build asks for.
       - name: Install Android dependencies

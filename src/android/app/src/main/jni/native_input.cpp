@@ -20,6 +20,13 @@
 #include "input_common/drivers/virtual_amiibo.h"
 #include "input_common/drivers/virtual_gamepad.h"
 #include "native.h"
+#ifdef ENABLE_SW2_NATIVE_CONTROLLERS
+#include <array>
+#include <chrono>
+#include <cstdio>
+#include "platform/android/sw2_android_ble.h"
+#include "sw2_input_bridge.h"
+#endif
 
 ::Common::unordered_map<std::string, std::unique_ptr<AndroidConfig>> map_profiles;
 
@@ -638,5 +645,111 @@ void Java_org_yuzu_yuzu_1emu_features_input_NativeInput_resetControllerMappings(
         });
     }
 }
+
+#ifdef ENABLE_SW2_NATIVE_CONTROLLERS
+void Java_org_yuzu_yuzu_1emu_utils_Switch2Bridge_nativeAttachBridge(JNIEnv* env, jobject thiz) {
+    Sw2Bridge::Android::AttachJavaBridge(env, thiz);
+}
+
+void Java_org_yuzu_yuzu_1emu_utils_Switch2Bridge_nativeDetachBridge(JNIEnv* env, jobject) {
+    Sw2Bridge::Android::DetachJavaBridge(env);
+}
+
+jint Java_org_yuzu_yuzu_1emu_utils_Switch2Bridge_nativeRegisterBleDevice(
+    JNIEnv* env, jobject, jlong device_key, jint vid, jint pid, jint kind, jboolean has_rumble,
+    jstring j_name) {
+    Sw2ControllerRegistration reg{};
+    reg.device_key = static_cast<uint64_t>(device_key);
+    reg.vendor_id = static_cast<uint16_t>(vid);
+    reg.product_id = static_cast<uint16_t>(pid);
+    reg.kind = static_cast<uint32_t>(kind);
+    reg.transport = SW2_TRANSPORT_BLE;
+    reg.ci_ms = 15.0f;
+    reg.conn_latency = 0;
+    reg.has_rumble_handle = has_rumble ? 1u : 0u;
+    const std::string name = Common::Android::GetJString(env, j_name);
+    std::snprintf(reg.name, sizeof(reg.name), "%s", name.c_str());
+    return static_cast<jint>(sw2_bridge_register_device(&reg));
+}
+
+jint Java_org_yuzu_yuzu_1emu_utils_Switch2Bridge_nativeRegisterUsbDevice(
+    JNIEnv* env, jobject, jlong device_key, jint vid, jint pid, jint kind, jboolean has_rumble,
+    jstring j_name) {
+    Sw2ControllerRegistration reg{};
+    reg.device_key = static_cast<uint64_t>(device_key);
+    reg.vendor_id = static_cast<uint16_t>(vid);
+    reg.product_id = static_cast<uint16_t>(pid);
+    reg.kind = static_cast<uint32_t>(kind);
+    reg.transport = SW2_TRANSPORT_USB;
+    reg.ci_ms = 8.0f;
+    reg.conn_latency = 0;
+    reg.has_rumble_handle = has_rumble ? 1u : 0u;
+    const std::string name = Common::Android::GetJString(env, j_name);
+    std::snprintf(reg.name, sizeof(reg.name), "%s", name.c_str());
+    return static_cast<jint>(sw2_bridge_register_device(&reg));
+}
+
+void Java_org_yuzu_yuzu_1emu_utils_Switch2Bridge_nativeOnReport(JNIEnv* env, jobject, jint slot,
+                                                                jint report_id, jbyteArray j_data) {
+    if (slot < 0 || j_data == nullptr) {
+        return;
+    }
+    const jsize len = env->GetArrayLength(j_data);
+    if (len <= 0) {
+        return;
+    }
+    jbyte* bytes = env->GetByteArrayElements(j_data, nullptr);
+    if (bytes == nullptr) {
+        return;
+    }
+    const uint64_t now_us = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now().time_since_epoch())
+            .count());
+    sw2_bridge_ingest_report(static_cast<uint32_t>(slot), static_cast<uint8_t>(report_id),
+                             reinterpret_cast<const uint8_t*>(bytes), static_cast<std::size_t>(len),
+                             now_us);
+    env->ReleaseByteArrayElements(j_data, bytes, JNI_ABORT);
+}
+
+void Java_org_yuzu_yuzu_1emu_utils_Switch2Bridge_nativeUnregisterDevice(JNIEnv*, jobject,
+                                                                        jint slot) {
+    if (slot >= 0) {
+        sw2_bridge_unregister_device(static_cast<uint32_t>(slot));
+    }
+}
+
+void Java_org_yuzu_yuzu_1emu_utils_Switch2Bridge_nativeMarkIntentionalSleep(JNIEnv*, jobject,
+                                                                            jint slot) {
+    if (slot >= 0) {
+        sw2_bridge_mark_intentional_sleep(static_cast<uint32_t>(slot));
+    }
+}
+
+jbyteArray Java_org_yuzu_yuzu_1emu_utils_Switch2Bridge_nativeBuildChargingGripEnableCommand(
+    JNIEnv* env, jobject, jboolean enabled) {
+    std::array<uint8_t, 12> cmd{};
+    const std::size_t n =
+        sw2_bridge_build_charging_grip_enable_command(enabled != JNI_FALSE, cmd.data(), cmd.size());
+    jbyteArray out = env->NewByteArray(static_cast<jsize>(n));
+    if (out != nullptr && n > 0) {
+        env->SetByteArrayRegion(out, 0, static_cast<jsize>(n),
+                                reinterpret_cast<const jbyte*>(cmd.data()));
+    }
+    return out;
+}
+
+jbyteArray Java_org_yuzu_yuzu_1emu_utils_Switch2Bridge_nativeBuildSleepCommand(JNIEnv* env,
+                                                                             jobject) {
+    std::array<uint8_t, 16> cmd{};
+    const std::size_t n = sw2_bridge_build_sleep_command(cmd.data(), cmd.size());
+    jbyteArray out = env->NewByteArray(static_cast<jsize>(n));
+    if (out != nullptr && n > 0) {
+        env->SetByteArrayRegion(out, 0, static_cast<jsize>(n),
+                                reinterpret_cast<const jbyte*>(cmd.data()));
+    }
+    return out;
+}
+#endif
 
 }

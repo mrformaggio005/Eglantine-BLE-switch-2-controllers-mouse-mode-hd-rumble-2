@@ -50,9 +50,27 @@ if (WIN32)
     add_dependencies(sw2_input_bridge_core sw2_input_bridge_rust_build)
 else()
     set(SW2_RUST_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/rust_target")
-    set(SW2_RUST_ARCHIVE "${SW2_RUST_TARGET_DIR}/release/libsw2_input_bridge_core.a")
+    set(SW2_CARGO_EXTRA_ARGS "")
+    set(SW2_CARGO_ENV "CARGO_TARGET_DIR=${SW2_RUST_TARGET_DIR}")
+    if (ANDROID)
+        if (ANDROID_ABI STREQUAL "arm64-v8a")
+            set(SW2_RUST_TRIPLE "aarch64-linux-android")
+        elseif (ANDROID_ABI STREQUAL "armeabi-v7a")
+            set(SW2_RUST_TRIPLE "armv7-linux-androideabi")
+        else()
+            set(SW2_RUST_TRIPLE "x86_64-linux-android")
+        endif()
+        set(SW2_RUST_ARCHIVE "${SW2_RUST_TARGET_DIR}/${SW2_RUST_TRIPLE}/release/libsw2_input_bridge_core.a")
+        set(SW2_CARGO_EXTRA_ARGS --target "${SW2_RUST_TRIPLE}")
+        string(TOUPPER "${SW2_RUST_TRIPLE}" SW2_RUST_TRIPLE_UPPER)
+        string(REPLACE "-" "_" SW2_RUST_TRIPLE_ENV "${SW2_RUST_TRIPLE_UPPER}")
+        list(APPEND SW2_CARGO_ENV "CARGO_TARGET_${SW2_RUST_TRIPLE_ENV}_LINKER=${CMAKE_C_COMPILER}")
+        list(APPEND SW2_CARGO_ENV "AR_${SW2_RUST_TRIPLE_ENV}=${CMAKE_AR}")
+    else()
+        set(SW2_RUST_ARCHIVE "${SW2_RUST_TARGET_DIR}/release/libsw2_input_bridge_core.a")
+    endif()
     set(SW2_POST_BUILD_CMD "")
-    if (UNIX AND NOT APPLE)
+    if (UNIX AND NOT APPLE AND NOT ANDROID)
         find_program(SW2_OBJCOPY_EXECUTABLE objcopy)
         if (SW2_OBJCOPY_EXECUTABLE)
             set(SW2_POST_BUILD_CMD COMMAND "${SW2_OBJCOPY_EXECUTABLE}" --localize-symbol=rust_eh_personality "${SW2_RUST_ARCHIVE}")
@@ -60,8 +78,8 @@ else()
     endif()
     add_custom_command(
         OUTPUT "${SW2_RUST_ARCHIVE}"
-        COMMAND ${CMAKE_COMMAND} -E env "CARGO_TARGET_DIR=${SW2_RUST_TARGET_DIR}"
-            "${SW2_CARGO_EXECUTABLE}" build --release --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
+        COMMAND ${CMAKE_COMMAND} -E env ${SW2_CARGO_ENV}
+            "${SW2_CARGO_EXECUTABLE}" build --release ${SW2_CARGO_EXTRA_ARGS} --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
         ${SW2_POST_BUILD_CMD}
         DEPENDS
             "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
@@ -96,6 +114,13 @@ elseif (APPLE)
         platform/macos/sw2_mac_ble.mm
         platform/posix/sw2_posix_usb.cpp
         platform/posix/sw2_posix_usb.h
+    )
+elseif (ANDROID)
+    list(APPEND SW2_BRIDGE_SOURCES
+        platform/android/sw2_android_ble.cpp
+        platform/android/sw2_android_ble.h
+        platform/android/sw2_android_usb.cpp
+        platform/android/sw2_android_usb.h
     )
 elseif (UNIX)
     list(APPEND SW2_BRIDGE_SOURCES
@@ -142,6 +167,8 @@ elseif (APPLE)
         target_link_libraries(sw2_input_bridge PRIVATE libusb::usb)
         target_compile_definitions(sw2_input_bridge PRIVATE SW2_ENABLE_LIBUSB)
     endif()
+elseif (ANDROID)
+    target_link_libraries(sw2_input_bridge PRIVATE log)
 elseif (UNIX)
     find_package(PkgConfig QUIET)
     if (PkgConfig_FOUND)

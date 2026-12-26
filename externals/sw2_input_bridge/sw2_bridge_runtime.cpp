@@ -22,6 +22,9 @@
 #elif defined(__APPLE__)
 #include "platform/macos/sw2_mac_ble.h"
 #include "platform/posix/sw2_posix_usb.h"
+#elif defined(__ANDROID__)
+#include "platform/android/sw2_android_ble.h"
+#include "platform/android/sw2_android_usb.h"
 #elif defined(__linux__)
 #include "platform/linux/sw2_linux_ble.h"
 #include "platform/posix/sw2_posix_usb.h"
@@ -138,6 +141,9 @@ struct Runtime::Impl {
 #elif defined(__APPLE__)
     Mac::MacBleTransport ble;
     Posix::PosixUsbTransport usb;
+#elif defined(__ANDROID__)
+    Android::AndroidBleTransport ble;
+    Android::AndroidUsbTransport usb;
 #elif defined(__linux__)
     Linux::LinuxBleTransport ble;
     Posix::PosixUsbTransport usb;
@@ -161,7 +167,7 @@ void Runtime::Start(const std::string& storage_dir_utf8) {
     impl_->ApplyBleBackend();
     impl_->usb.Start();
     impl_->StartPowerMonitor();
-#elif defined(__APPLE__) || defined(__linux__)
+#elif defined(__APPLE__) || defined(__ANDROID__) || defined(__linux__)
     impl_->ble.Start();
     impl_->usb.Start();
 #endif
@@ -178,7 +184,7 @@ void Runtime::Stop() {
     impl_->hci.Stop();
     impl_->using_hci.store(false, std::memory_order_release);
     impl_->ble.Stop();
-#elif defined(__APPLE__) || defined(__linux__)
+#elif defined(__APPLE__) || defined(__ANDROID__) || defined(__linux__)
     impl_->usb.Stop();
     impl_->ble.Stop();
 #endif
@@ -194,7 +200,7 @@ void Runtime::TriggerActiveScan(uint32_t duration_ms) {
     } else {
         impl_->ble.TriggerActiveScan(duration_ms);
     }
-#elif defined(__APPLE__) || defined(__linux__)
+#elif defined(__APPLE__) || defined(__ANDROID__) || defined(__linux__)
     impl_->ble.TriggerActiveScan(duration_ms);
 #else
     (void)duration_ms;
@@ -212,7 +218,7 @@ void Runtime::StopScan() {
     } else {
         impl_->ble.StopScan();
     }
-#elif defined(__APPLE__) || defined(__linux__)
+#elif defined(__APPLE__) || defined(__ANDROID__) || defined(__linux__)
     impl_->ble.StopScan();
 #endif
 }
@@ -228,7 +234,7 @@ void Runtime::SetScanMode(uint32_t mode) {
     } else {
         impl_->ble.SetScanMode(mode);
     }
-#elif defined(__APPLE__) || defined(__linux__)
+#elif defined(__APPLE__) || defined(__ANDROID__) || defined(__linux__)
     impl_->ble.SetScanMode(mode);
 #endif
 }
@@ -278,7 +284,7 @@ void Runtime::WakeRumbleSlot(uint32_t slot_index) {
         impl_->ble.WakeRumbleSlot(slot_index);
     }
     impl_->usb.WakeRumbleSlot(slot_index);
-#elif defined(__APPLE__) || defined(__linux__)
+#elif defined(__APPLE__) || defined(__ANDROID__) || defined(__linux__)
     impl_->ble.WakeRumbleSlot(slot_index);
     impl_->usb.WakeRumbleSlot(slot_index);
 #else
@@ -297,7 +303,7 @@ void Runtime::WakeAllRumble() {
         impl_->ble.WakeAllRumble();
     }
     impl_->usb.WakeAllRumble();
-#elif defined(__APPLE__) || defined(__linux__)
+#elif defined(__APPLE__) || defined(__ANDROID__) || defined(__linux__)
     impl_->ble.WakeAllRumble();
     impl_->usb.WakeAllRumble();
 #endif
@@ -313,7 +319,7 @@ void Runtime::SleepAllControllers() {
     } else {
         impl_->ble.SleepAllControllers();
     }
-#elif defined(__APPLE__) || defined(__linux__)
+#elif defined(__APPLE__) || defined(__ANDROID__) || defined(__linux__)
     impl_->ble.SleepAllControllers();
 #endif
 }
@@ -328,7 +334,7 @@ void Runtime::SleepSlot(uint32_t slot_index) {
     } else {
         impl_->ble.SleepSlot(slot_index);
     }
-#elif defined(__APPLE__) || defined(__linux__)
+#elif defined(__APPLE__) || defined(__ANDROID__) || defined(__linux__)
     impl_->ble.SleepSlot(slot_index);
 #else
     (void)slot_index;
@@ -362,7 +368,7 @@ std::string Runtime::GetDiagnosticsText() const {
         return note + " | " + impl_->ble.GetDiagnosticsText();
     }
     return impl_->ble.GetDiagnosticsText();
-#elif defined(__APPLE__) || defined(__linux__)
+#elif defined(__APPLE__) || defined(__ANDROID__) || defined(__linux__)
     return impl_->ble.GetDiagnosticsText();
 #else
     return "Switch 2 native bridge standby.";
