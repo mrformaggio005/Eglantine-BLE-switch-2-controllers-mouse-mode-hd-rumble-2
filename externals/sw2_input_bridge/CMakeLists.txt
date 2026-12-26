@@ -61,13 +61,13 @@ else()
             set(SW2_RUST_TRIPLE "x86_64-linux-android")
         endif()
         set(SW2_RUST_ARCHIVE "${SW2_RUST_TARGET_DIR}/${SW2_RUST_TRIPLE}/release/libsw2_input_bridge_core.a")
-        set(SW2_CARGO_EXTRA_ARGS --target "${SW2_RUST_TRIPLE}")
+        set(SW2_CARGO_CMD rustc --lib --crate-type staticlib --release --target "${SW2_RUST_TRIPLE}")
         string(TOUPPER "${SW2_RUST_TRIPLE}" SW2_RUST_TRIPLE_UPPER)
         string(REPLACE "-" "_" SW2_RUST_TRIPLE_ENV "${SW2_RUST_TRIPLE_UPPER}")
-        list(APPEND SW2_CARGO_ENV "CARGO_TARGET_${SW2_RUST_TRIPLE_ENV}_LINKER=${CMAKE_C_COMPILER}")
         list(APPEND SW2_CARGO_ENV "AR_${SW2_RUST_TRIPLE_ENV}=${CMAKE_AR}")
     else()
         set(SW2_RUST_ARCHIVE "${SW2_RUST_TARGET_DIR}/release/libsw2_input_bridge_core.a")
+        set(SW2_CARGO_CMD build --release)
     endif()
     set(SW2_POST_BUILD_CMD "")
     if (UNIX AND NOT APPLE AND NOT ANDROID)
@@ -79,7 +79,7 @@ else()
     add_custom_command(
         OUTPUT "${SW2_RUST_ARCHIVE}"
         COMMAND ${CMAKE_COMMAND} -E env ${SW2_CARGO_ENV}
-            "${SW2_CARGO_EXECUTABLE}" build --release ${SW2_CARGO_EXTRA_ARGS} --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
+            "${SW2_CARGO_EXECUTABLE}" ${SW2_CARGO_CMD} --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
         ${SW2_POST_BUILD_CMD}
         DEPENDS
             "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml"
