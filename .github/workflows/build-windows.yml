@@ -190,28 +190,35 @@ jobs:
         shell: bash
         env:
           FOLLOW_BRANCH: ${{ inputs.follow_branch }}
-        run: >-
-          cmake -S . -B "$BUILD_DIR" -G Ninja
-          -DCMAKE_BUILD_TYPE=Release
-          -DBUILD_TESTING=OFF
-          -DYUZU_TESTS=OFF
-          -DYUZU_CMD=ON
-          -DYUZU_ROOM=OFF
-          -DYUZU_ROOM_STANDALONE=OFF
-          -DYUZU_USE_BUNDLED_QT=OFF
-          -DYUZU_USE_BUNDLED_SDL3=ON
-          -DENABLE_QT_TRANSLATION=ON
-          -DENABLE_UPDATE_CHECKER=$UPDATE_CHECKER
-          -DEGLANTINE_UPDATE_REPO=${{ github.repository }}
-          -DEGLANTINE_RELEASE_PLATFORM=windows-x86_64
-          "-DEGLANTINE_FOLLOW_BRANCH=$FOLLOW_BRANCH"
-          -DUSE_DISCORD_PRESENCE=ON
-          -DNIGHTLY_BUILD=${{ inputs.nightly && 'ON' || 'OFF' }}
-          -DRENHDRUM_DLL="$RENHDRUM_DLL"
-          "-DCMAKE_C_COMPILER=$CLANG_CL"
-          "-DCMAKE_CXX_COMPILER=$CLANG_CL"
-          -DCMAKE_C_COMPILER_LAUNCHER=sccache
-          -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+        run: |
+          set -euo pipefail
+          pgo_flags=""
+          if [ -s eglantine.profdata ]; then
+            pgo_flags="-fprofile-use=$(cygpath -m "$PWD/eglantine.profdata") -Wno-backend-plugin -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date"
+          fi
+          cmake -S . -B "$BUILD_DIR" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_TESTING=OFF \
+            -DYUZU_TESTS=OFF \
+            -DYUZU_CMD=ON \
+            -DYUZU_ROOM=OFF \
+            -DYUZU_ROOM_STANDALONE=OFF \
+            -DYUZU_USE_BUNDLED_QT=OFF \
+            -DYUZU_USE_BUNDLED_SDL3=ON \
+            -DENABLE_QT_TRANSLATION=ON \
+            -DENABLE_UPDATE_CHECKER=$UPDATE_CHECKER \
+            -DEGLANTINE_UPDATE_REPO=${{ github.repository }} \
+            -DEGLANTINE_RELEASE_PLATFORM=windows-x86_64 \
+            "-DEGLANTINE_FOLLOW_BRANCH=$FOLLOW_BRANCH" \
+            -DUSE_DISCORD_PRESENCE=ON \
+            -DNIGHTLY_BUILD=${{ inputs.nightly && 'ON' || 'OFF' }} \
+            -DRENHDRUM_DLL="$RENHDRUM_DLL" \
+            "-DCMAKE_C_COMPILER=$CLANG_CL" \
+            "-DCMAKE_CXX_COMPILER=$CLANG_CL" \
+            "-DCMAKE_C_FLAGS=$pgo_flags" \
+            "-DCMAKE_CXX_FLAGS=$pgo_flags" \
+            -DCMAKE_C_COMPILER_LAUNCHER=sccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
       - name: sccache zero stats
         shell: bash

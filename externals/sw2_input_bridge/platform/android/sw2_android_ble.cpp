@@ -276,7 +276,7 @@ void AndroidBleTransport::Stop() {
 }
 
 void AndroidBleTransport::TriggerActiveScan(uint32_t duration_ms) {
-    sw2_bridge_trigger_active_scan(SteadyNowUs(), duration_ms);
+    sw2_start_scan(duration_ms, SteadyNowUs());
     CallVoidMethodIntArg(g_mid_start_scan, static_cast<jint>(duration_ms));
 }
 
