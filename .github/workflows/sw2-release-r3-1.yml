@@ -135,8 +135,8 @@ jobs:
             else
               zip_name=$(release_name "$name").zip
               if [[ "$zip_name" == *windows-x86_64.zip ]]; then
-                echo "Skipping CI $zip_name to preserve verified local MSVC zip"
-                continue
+                zip_name="${zip_name%.zip}-msvc-pgo.zip"
+                echo "Packaging CI clang-cl + PGO build as $zip_name"
               fi
               (cd "$artifact" && zip -qr "${GITHUB_WORKSPACE}/release-assets/${zip_name}" .)
             fi
