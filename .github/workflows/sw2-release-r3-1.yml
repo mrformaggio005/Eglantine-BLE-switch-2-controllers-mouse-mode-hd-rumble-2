@@ -33,7 +33,7 @@ jobs:
       release: true
       nightly: false
       arch: both
-      pgo: none
+      pgo: ${{ inputs.pgo || 'both' }}
       save_cache: true
 
   windows:
@@ -48,7 +48,7 @@ jobs:
       tag: ${{ inputs.tag || 'v1.1.0-sw2-r3.1' }}
       release: true
       nightly: false
-      pgo: both
+      pgo: ${{ inputs.pgo || 'both' }}
       save_cache: true
 
   macos:
