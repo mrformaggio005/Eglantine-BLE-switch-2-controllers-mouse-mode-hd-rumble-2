@@ -1345,13 +1345,22 @@ std::optional<BindlessCbufTable> TrackBindlessCbufTable(const LowAddrInfo& addr)
     };
     const IR::Inst* const descriptor{
         find_term(addr.value, [](const IR::Inst* inst) -> const IR::Inst* {
-            if (inst->GetOpcode() != IR::Opcode::ShiftLeftLogical32 ||
-                !inst->Arg(1).IsImmediate() || inst->Arg(1).U32() != 4U ||
-                inst->Arg(0).IsImmediate()) {
-                return nullptr;
+            const IR::Inst* low{};
+            if (inst->GetOpcode() == IR::Opcode::ShiftLeftLogical32 &&
+                inst->Arg(1).IsImmediate() && inst->Arg(1).U32() == 4U &&
+                !inst->Arg(0).IsImmediate()) {
+                low = inst->Arg(0).InstRecursive();
+            } else if (inst->GetOpcode() == IR::Opcode::IMul32) {
+                IR::Value src{inst->Arg(0)};
+                IR::Value scale{inst->Arg(1)};
+                if (src.IsImmediate()) {
+                    std::swap(src, scale);
+                }
+                if (!src.IsImmediate() && scale.IsImmediate() && scale.U32() == 16U) {
+                    low = src.InstRecursive();
+                }
             }
-            const IR::Inst* const low{inst->Arg(0).InstRecursive()};
-            if (low->GetOpcode() != IR::Opcode::CompositeExtractU32x2 ||
+            if (!low || low->GetOpcode() != IR::Opcode::CompositeExtractU32x2 ||
                 !low->Arg(1).IsImmediate() || low->Arg(1).U32() != 0U ||
                 low->Arg(0).IsImmediate()) {
                 return nullptr;

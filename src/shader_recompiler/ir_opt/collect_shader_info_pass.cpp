@@ -1049,6 +1049,13 @@ void CollectShaderInfoPass(Environment& env, IR::Program& program) {
             Visit(info, inst);
         }
     }
+    if (info.native_global_bounds && info.uses_global_memory) {
+        for (const StorageBufferDescriptor& desc : info.storage_buffers_descriptors) {
+            AddConstantBufferDescriptor(info, desc.cbuf_index, 1);
+            u32& size{info.constant_buffer_used_sizes[desc.cbuf_index]};
+            size = Common::AlignUp((std::max)(size, desc.cbuf_offset + 8U), 16u);
+        }
+    }
     GatherInfoFromHeader(env, info);
 }
 

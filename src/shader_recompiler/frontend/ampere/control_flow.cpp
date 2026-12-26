@@ -2890,18 +2890,12 @@ CFG::AnalysisState CFG::AnalyzeInst(Block* block, FunctionId function_id, Maxwel
             block->branch_false = nullptr;
             return AnalysisState::Branch;
         }
-        Block* const predicate_block{block_pool.Create()};
+        const IR::Condition load_cond =
+            GuardCondition(opcode, (7U - (load_pred & 7U)) | (load_pred & 8U));
         Block* const true_block{block_pool.Create()};
         Block* const false_block{block_pool.Create()};
         Block* const endif_block{AddLabel(block, block->stack, NextLocation(pc), function_id)};
         const Maxwell::Location mid_pc = Maxwell::Location::Raw(pc.Offset() + 8U);
-        *true_block = *block;
-        true_block->begin = pc;
-        true_block->end = mid_pc;
-        true_block->end_class = EndClass::Branch;
-        true_block->cond = IR::Condition{true};
-        true_block->branch_true = endif_block;
-        true_block->branch_false = nullptr;
         *false_block = *block;
         false_block->begin = mid_pc;
         false_block->end = NextLocation(pc);
@@ -2909,11 +2903,37 @@ CFG::AnalysisState CFG::AnalyzeInst(Block* block, FunctionId function_id, Maxwel
         false_block->cond = IR::Condition{true};
         false_block->branch_true = endif_block;
         false_block->branch_false = nullptr;
+        if (pred_bits == 7U) {
+            *true_block = *block;
+            true_block->begin = pc;
+            true_block->end = mid_pc;
+            true_block->end_class = EndClass::Branch;
+            true_block->cond = IR::Condition{true};
+            true_block->branch_true = endif_block;
+            true_block->branch_false = nullptr;
+            block->begin = pc.Virtual();
+            block->end = pc.Virtual();
+            block->end_class = EndClass::Branch;
+            block->cond = load_cond;
+            block->branch_true = true_block;
+            block->branch_false = false_block;
+            functions[function_id].blocks.insert(*true_block);
+            functions[function_id].blocks.insert(*false_block);
+            return AnalysisState::Branch;
+        }
+        Block* const predicate_block{block_pool.Create()};
+        *true_block = *block;
+        true_block->begin = Maxwell::Location::Raw(pc.Offset() + 4U);
+        true_block->end = mid_pc;
+        true_block->end_class = EndClass::Branch;
+        true_block->cond = IR::Condition{true};
+        true_block->branch_true = endif_block;
+        true_block->branch_false = nullptr;
         *predicate_block = *block;
-        predicate_block->begin = Maxwell::Location::Raw(pc.Offset() + 4U);
-        predicate_block->end = predicate_block->begin;
+        predicate_block->begin = pc;
+        predicate_block->end = pc;
         predicate_block->end_class = EndClass::Branch;
-        predicate_block->cond = GuardCondition(opcode, (7U - (load_pred & 7U)) | (load_pred & 8U));
+        predicate_block->cond = load_cond;
         predicate_block->branch_true = true_block;
         predicate_block->branch_false = false_block;
         block->begin = pc.Virtual();
