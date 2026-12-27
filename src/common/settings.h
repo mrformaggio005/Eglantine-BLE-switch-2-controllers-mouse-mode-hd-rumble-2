@@ -985,7 +985,7 @@ struct Values {
                                              Category::Controls};
     Setting<int> sw2_mouse_liftoff_threshold{linkage, 1000, "sw2_mouse_liftoff_threshold",
                                              Category::Controls};
-    Setting<int> sw2_gyro_mode{linkage, 1, "sw2_gyro_mode", Category::Controls};
+    Setting<int> sw2_gyro_mode{linkage, 0, "sw2_gyro_mode", Category::Controls};
     Setting<bool> sw2_gyro_horizon_lock{linkage, false, "sw2_gyro_horizon_lock",
                                         Category::Controls};
     Setting<int> sw2_gyro_soft_deadzone{linkage, 0, "sw2_gyro_soft_deadzone", Category::Controls};

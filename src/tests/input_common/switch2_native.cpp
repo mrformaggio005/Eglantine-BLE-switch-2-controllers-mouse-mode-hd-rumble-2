@@ -334,7 +334,7 @@ TEST_CASE("Switch2Native: 9-Axis/6-Axis gyro, Horizon Lock, Soft Deadzone, DJG &
     cfg.soft_deadzone_dps = 1.0f;
 
     Sw2MotionSample raw{};
-    raw.accel_z = 1.0f;
+    raw.accel_z = -1.0f;
     raw.gyro_x = 2.5f / 360.0f;
     raw.gyro_y = -1.0f / 360.0f;
     raw.gyro_z = 5.5f / 360.0f;
@@ -344,12 +344,22 @@ TEST_CASE("Switch2Native: 9-Axis/6-Axis gyro, Horizon Lock, Soft Deadzone, DJG &
     CHECK(std::abs(s6.gyro_x) < 1e-5f);
     CHECK(std::abs(s6.gyro_y) < 1e-5f);
     CHECK(std::abs(s6.gyro_z * 360.0f - 4.0f) < 0.05f);
+    CHECK(std::abs(proc.GetOrientationWxyz()[0]) > 0.99f);
 
     cfg.mode = Sw2GyroMode::NineAxisAssist;
     cfg.soft_deadzone_dps = 0.0f;
     Sw2MotionSample flat{};
-    flat.accel_z = 1.0f;
+    flat.accel_z = -1.0f;
     flat.delta_us = 15'000ULL;
+    Sw2GyroProcessor uncal_proc;
+    for (int i = 0; i < 80; ++i) {
+        const auto u = uncal_proc.Process(flat, 250, -180, 90, true, cfg);
+        CHECK(std::abs(u.gyro_z) < 1e-5f);
+    }
+    CHECK(uncal_proc.GetMagConfidence() == 0.0f);
+
+    Sw2MagCalibration valid_mcal{{0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}, true};
+    proc.SetMagCalibration(valid_mcal);
     for (int i = 0; i < 80; ++i) {
         proc.Process(flat, 200, 0, 0, true, cfg);
     }
@@ -359,7 +369,7 @@ TEST_CASE("Switch2Native: 9-Axis/6-Axis gyro, Horizon Lock, Soft Deadzone, DJG &
 
     cfg.horizon_lock = true;
     Sw2MotionSample roll_in{};
-    roll_in.accel_z = 1.0f;
+    roll_in.accel_z = -1.0f;
     roll_in.gyro_y = 40.0f / 360.0f;
     roll_in.gyro_z = 15.0f / 360.0f;
     roll_in.delta_us = 15'000ULL;
